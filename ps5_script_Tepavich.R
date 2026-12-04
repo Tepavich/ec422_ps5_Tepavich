@@ -177,3 +177,31 @@ penalized_race("HOUST")
 # be a denser forecasting problem, where information from many economic indicators 
 # is useful, making ridge's approach of retaining and shrinking many predictors
 # more effective.
+
+## Part 3
+
+elec <- vic_elec |>
+  index_by(Date = as_date(Time)) |>
+  summarise(Peak = max(Demand) / 1e3,          # peak half-hourly demand (GW)
+            Temp = max(Temperature),           # daily max temperature (C)
+            Holiday = any(Holiday)) |>
+  mutate(Day = wday(Date, label = TRUE),       # day of the week
+         Lag1 = lag(Peak, 1),                  # yesterday's peak
+         Lag7 = lag(Peak, 7),                  # peak one week ago
+         TempLag1 = lag(Temp, 1)) |>           # yesterday's max temperature
+  filter(!is.na(Lag7)) |>
+  as_tibble()
+
+ggplot(elec, aes(x = Temp, y = Peak)) +
+  geom_point(alpha = 0.4) +
+  labs(
+    title = "Daily Peak Electricity Demand vs. Maximum Temperature",
+    x = "Maximum Daily Temperature (°C)",
+    y = "Peak Electricity Demand (GW)"
+  ) +
+  theme_minimal()
+
+# The relationship between maximum daily temperature and peak electricity demand 
+# is nonlinear. Peak electricity demand tends to be higher on particularly hot 
+# and cold days, while demand is generally lower when temperatures are moderate. 
+# This creates a roughly U-shaped relationship.
