@@ -30,8 +30,8 @@ mean(y_train)
 mean(y_val)
 
 # both means were close to zero meaning unemployment wasn't trending.
-# y_val had a negative mean meaning unemployment tended to decrease over that period
-# y_train had a positive mean meaning unemployment tended to increase over that period
+# y_val had a negative mean meaning unemployment tended to decrease over that period.
+# y_train had a positive mean meaning unemployment tended to increase over that period.
 
 grid <- 10^seq(2, -3, length.out = 60)
 
@@ -73,15 +73,10 @@ nrow(kept)
 # The lasso keeps 19 of the 121 available series. 
 # The five predictors with the largest coefficients in absolute value are: 
 # USTPU, NDMANEMP, IPMAT, HOUSTW, and CUSR0000SAS. 
-# The first three are measured as changes in log values, HOUSTW is measured as 
-# a log level, and CUSR0000SAS is measured as a second difference of log values. 
-# The negative coefficients on USTPU, NDMANEMP, IPMAT, and HOUSTW generally make
-# economic sense because increases in employment, industrial production, and 
-# housing activity are associated with decreases in next month's change in unemployment. 
-# The positive coefficient on CUSR0000SAS suggests that accelerating service-sector 
-# prices are associated with increases in unemployment, although this relationship 
-# is less straightforward. UNRATE itself is not among the five predictors with the 
-# largest coefficients.
+# The first three are measured as changes in log values, HOUSTW is measured as a log level, and CUSR0000SAS is measured as a second difference of log values. 
+# The negative coefficients on USTPU, NDMANEMP, IPMAT, and HOUSTW generally make economic sense because increases in employment, industrial production, and housing activity are associated with decreases in next month's change in unemployment. 
+# The positive coefficient on CUSR0000SAS suggests that accelerating service-sector prices are associated with increases in unemployment, although this relationship is less straightforward. 
+# UNRATE itself is not among the five predictors with the largest coefficients.
 
 origins <- which(fm_u$date >= as.Date("1989-12-01"))
 own <- X[, "UNRATE"]           # this month's change in unemployment, for the AR(1)
@@ -104,18 +99,11 @@ unrate_results <- tibble(
   MAE = c(mean(abs(e_ar)), mean(abs(e_ridge)), mean(abs(e_lasso))))
 unrate_results
 
-# The lasso model performs best on the validation data, with the lowest 
-# RMSE (0.136) and MAE (0.107). Ridge performs slightly better than the 
-# AR(1) model, while lasso improves on both. Compared with the AR(1) model, 
-# lasso reduces RMSE by approximately 10.5%. This suggests that lasso produces 
-# the most accurate forecasts of the three models, with smaller average prediction errors.
+# The lasso model performs best on the validation data, with the lowest RMSE (0.136) and MAE (0.107). Ridge performs slightly better than the AR(1) model, while lasso improves on both. Compared with the AR(1) model, lasso reduces RMSE by approximately 10.5%. This suggests that lasso produces the most accurate forecasts of the three models, with smaller average prediction errors.
 
 forecast::dm.test(e_ar, e_lasso, h = 1, power = 2)
 
-# The Diebold-Mariano test produces a test statistic of 3.8003 and a p-value 
-# of 0.0001697. Since the p-value is below 0.05, I reject the null hypothesis
-# of equal forecast accuracy. This indicates that the lasso model's forecasts
-# are statistically significantly more accurate than those of the AR(1) model.
+# The Diebold-Mariano test produces a test statistic of 3.8003 and a p-value of 0.0001697. Since the p-value is below 0.05, I reject the null hypothesis of equal forecast accuracy. This indicates that the lasso model's forecasts are statistically significantly more accurate than those of the AR(1) model.
 
 plot(
   fm_u$date[origins],
@@ -126,12 +114,8 @@ plot(
   main = "Number of Predictors Selected by Lasso Over Time"
 )
 
-# The number of series selected by lasso fluctuates considerably over time, 
-# suggesting that its predictor selection is not very stable across training samples. 
-# This indicates that the number of predictors lasso retains is sensitive to the training 
-# sample, potentially reflecting changes in the relationships between economic variables 
-# over time. However, the plot only shows changes in the number of predictors selected, 
-# not whether the same predictors are consistently chosen.
+# The number of series selected by lasso fluctuates considerably over time, suggesting that its predictor selection is not very stable across training samples. 
+# This indicates that the number of predictors lasso retains is sensitive to the training sample, potentially reflecting changes in the relationships between economic variables over time. However, the plot only shows changes in the number of predictors selected, not whether the same predictors are consistently chosen.
 
 penalized_race <- function(target) {
   d <- fm |> mutate(y_next = lead(.data[[target]])) |> filter(!is.na(y_next))
@@ -165,18 +149,10 @@ penalized_race <- function(target) {
 penalized_race("UNRATE")    # should match your results in 2.4
 penalized_race("HOUST")
 
-# Housing starts appears to be a relatively sparse forecasting problem, 
-# where most of the predictive information comes from a small number of predictors, 
-# particularly the series' own recent value. Ridge performs poorly because it shrinks 
-# the coefficient on this month's housing starts value toward zero, potentially
-# weakening an important predictor, while still retaining many less useful predictors. 
-# Lasso can instead eliminate less useful predictors and retain the important ones, 
-# while AR(1) can rely directly on the previous month's housing starts value. 
-# This explains why lasso and AR(1) have nearly identical RMSEs for housing starts, 
-# while ridge performs substantially worse. In contrast, unemployment appears to 
-# be a denser forecasting problem, where information from many economic indicators 
-# is useful, making ridge's approach of retaining and shrinking many predictors
-# more effective.
+# Housing starts appears to be a relatively sparse forecasting problem, where most of the predictive information comes from a small number of predictors, particularly the series' own recent value. Ridge performs poorly because it shrinks the coefficient on this month's housing starts value toward zero, potentially weakening an important predictor, while still retaining many less useful predictors. 
+# Lasso can instead eliminate less useful predictors and retain the important ones, while AR(1) can rely directly on the previous month's housing starts value. 
+# This explains why lasso and AR(1) have nearly identical RMSEs for housing starts, while ridge performs substantially worse. 
+# In contrast, unemployment appears to be a denser forecasting problem, where information from many economic indicators is useful, making ridge's approach of retaining and shrinking many predictors more effective.
 
 ## Part 3
 
@@ -201,7 +177,92 @@ ggplot(elec, aes(x = Temp, y = Peak)) +
   ) +
   theme_minimal()
 
-# The relationship between maximum daily temperature and peak electricity demand 
-# is nonlinear. Peak electricity demand tends to be higher on particularly hot 
-# and cold days, while demand is generally lower when temperatures are moderate. 
+# The relationship between maximum daily temperature and peak electricity demand is nonlinear. 
+# Peak electricity demand tends to be higher on particularly hot and cold days, while demand is generally lower when temperatures are moderate. 
 # This creates a roughly U-shaped relationship.
+
+features <- c("Day", "Holiday", "Temp", "Lag1", "Lag7")
+
+fit_xgb <- function(d, depth, eta, rounds) {
+  xgboost(x = d[features], y = d$Peak, nrounds = rounds, max_depth = depth,
+          learning_rate = eta, nthreads = 1, seed = 422)
+}
+
+tr <- filter(elec, year(Date) == 2012)
+va <- filter(elec, year(Date) == 2013)
+
+xgb_grid <- expand_grid(depth = c(2, 4, 6), eta = c(0.05, 0.3), rounds = c(100, 500))
+xgb_grid$val_rmse <- NA
+for (i in 1:nrow(xgb_grid)) {
+  m <- fit_xgb(tr, xgb_grid$depth[i], xgb_grid$eta[i], xgb_grid$rounds[i])
+  xgb_grid$val_rmse[i] <- sqrt(mean((va$Peak - predict(m, va[features]))^2))
+}
+xgb_grid <- arrange(xgb_grid, val_rmse)
+xgb_grid
+best <- xgb_grid[1, ]
+
+# The code above tries 12 combinations of tuning parameters.
+# A depth of 2, learning rate of 0.3, and 100 rounds combination was chosen.
+# Deeper trees do worse than shallow trees.
+
+test_dates <- elec$Date[year(elec$Date) == 2014]
+refit_dates <- test_dates[seq(1, length(test_dates), by = 28)]
+
+elec_fc <- NULL
+for (k in seq_along(refit_dates)) {
+  start <- refit_dates[k]
+  end <- if (k < length(refit_dates)) refit_dates[k + 1] - 1 else max(elec$Date)
+  train <- filter(elec, Date < start)
+  test <- filter(elec, Date >= start, Date <= end)
+  m_lin  <- lm(Peak ~ Day + Holiday + Temp + Lag1 + Lag7, data = train)
+  m_quad <- lm(Peak ~ Day + Holiday + Temp + I(Temp^2) + Lag1 + Lag7, data = train)
+  m_rf   <- ranger(Peak ~ Day + Holiday + Temp + Lag1 + Lag7, data = train, seed = 422)
+  m_xgb  <- fit_xgb(train, best$depth, best$eta, best$rounds)
+  elec_fc <- bind_rows(elec_fc, tibble(
+    Date = test$Date, Actual = test$Peak,
+    srw = test$Lag7,
+    linear = predict(m_lin, test),
+    quadratic = predict(m_quad, test),
+    forest = predict(m_rf, test)$predictions,
+    boosting = predict(m_xgb, test[features])))
+}
+
+elec_accuracy <- function(fc) {
+  fc |>
+    pivot_longer(-c(Date, Actual), names_to = "Model", values_to = "Forecast") |>
+    group_by(Model) |>
+    summarise(RMSE = sqrt(mean((Actual - Forecast)^2)),
+              MAE = mean(abs(Actual - Forecast))) |>
+    arrange(RMSE)
+}
+elec_accuracy(elec_fc)
+
+# boosting does the best, then quadratic, forest, linear, and srw
+
+max(elec$Peak[year(elec$Date) <= 2013])
+elec_fc |> filter(Actual > max(elec$Peak[year(elec$Date) <= 2013]))
+
+# On these five days, the quadratic regression forecasts higher peak electricity demand than both the random forest and boosting models. The quadratic model predicts between 9.22 and 10.9 GW, while the forest predicts between 7.67 and 8.08 GW and boosting predicts between 8.19 and 8.68 GW. The actual demand is higher than both tree-based forecasts on every day. This happens because decision trees make predictions based on the values observed in the training data and generally cannot extrapolate beyond those values. The quadratic regression, however, can extend its estimated relationship between temperature and demand beyond the training data. This matters to a grid operator because extreme temperatures can produce demand beyond historical levels. If a forecasting model underestimates demand during these periods, the operator may not have enough electricity supply available, increasing the risk of shortages or blackouts.
+
+features2 <- c(features, "TempLag1")       # add yesterday's temperature
+
+elec_fc2 <- NULL
+for (k in seq_along(refit_dates)) {
+  start <- refit_dates[k]
+  end <- if (k < length(refit_dates)) refit_dates[k + 1] - 1 else max(elec$Date)
+  train <- filter(elec, Date < start)
+  test <- filter(elec, Date >= start, Date <= end)
+  m_quad2 <- lm(Peak ~ Day + Holiday + Temp + I(Temp^2) + TempLag1 + I(TempLag1^2) +
+                  Lag1 + Lag7, data = train)
+  m_xgb2 <- xgboost(x = train[features2], y = train$Peak, nrounds = best$rounds,
+                    max_depth = best$depth, learning_rate = best$eta,
+                    nthreads = 1, seed = 422)
+  elec_fc2 <- bind_rows(elec_fc2, tibble(
+    Date = test$Date, Actual = test$Peak,
+    quadratic_templag = predict(m_quad2, test),
+    boosting_templag = predict(m_xgb2, test[features2])))
+}
+elec_accuracy(elec_fc2)
+
+# The addition of the temperature lag feature improves the forecasting performance of both models. The updated quadratic model has an RMSE of 0.272 and an MAE of 0.191, while the updated boosting model has an RMSE of 0.300 and an MAE of 0.206. The quadratic model is now the best overall because it has lower error on both measures. These results suggest that choosing better features can be more important than simply using a more complicated model. Adding information about recent temperatures helps the models capture patterns in electricity demand more accurately. It also shows that a relatively simple model, such as quadratic regression, can outperform a more complex model like boosting when it has useful features
+
