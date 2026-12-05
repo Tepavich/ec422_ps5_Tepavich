@@ -266,3 +266,92 @@ elec_accuracy(elec_fc2)
 
 # The addition of the temperature lag feature improves the forecasting performance of both models. The updated quadratic model has an RMSE of 0.272 and an MAE of 0.191, while the updated boosting model has an RMSE of 0.300 and an MAE of 0.206. The quadratic model is now the best overall because it has lower error on both measures. These results suggest that choosing better features can be more important than simply using a more complicated model. Adding information about recent temperatures helps the models capture patterns in electricity demand more accurately. It also shows that a relatively simple model, such as quadratic regression, can outperform a more complex model like boosting when it has useful features
 
+## Part 4
+
+ids <- c("USREC", "GS10", "TB3MS", "UNRATE")
+rec_raw <- map(ids, \(id) fredr(series_id = id) |>
+                 select(date, value) |>
+                 rename(!!id := value)) |>
+  reduce(inner_join, by = "date")
+write_csv(rec_raw, "data/recession_data.csv")
+
+rec_raw <- read_csv("data/recession_data.csv", show_col_types = FALSE)
+
+rec_race <- function(h) {
+  d <- rec_raw |>
+    mutate(term = GS10 - TB3MS,                    # term spread
+           dunemp = UNRATE - lag(UNRATE, 3),       # 3-month change in unemployment
+           rec_h = lead(USREC, h)) |>              # recession h months later
+    filter(date >= as.Date("1954-01-01"),
+           date <= as.Date("2024-12-01") - months(h))
+  first <- which(d$date == as.Date("1979-12-01"))
+  out <- NULL
+  for (o in first:nrow(d)) {
+    train <- d[1:(o - h), ]                        # outcomes known by month o
+    m_term <- glm(rec_h ~ term, family = binomial, data = train)
+    m_unemp <- glm(rec_h ~ dunemp, family = binomial, data = train)
+    m_both <- glm(rec_h ~ term + dunemp, family = binomial, data = train)
+    m_rf <- ranger(factor(rec_h) ~ term + dunemp, data = train,
+                   probability = TRUE, num.trees = 500)
+    out <- bind_rows(out, tibble(
+      origin = d$date[o],
+      target = d$date[o] + months(h),
+      y = d$rec_h[o],
+      bench = mean(train$rec_h),
+      logit_term = predict(m_term, d[o, ], type = "response"),
+      logit_unemp = predict(m_unemp, d[o, ], type = "response"),
+      logit_both = predict(m_both, d[o, ], type = "response"),
+      forest = predict(m_rf, d[o, ])$predictions[, "1"]))
+  }
+  out
+}
+
+set.seed(422)
+rec_fc_3 <- rec_race(3)
+set.seed(422)
+rec_fc_12 <- rec_race(12)
+saveRDS(rec_fc_3, "results/rec_fc_3.rds")
+saveRDS(rec_fc_12, "results/rec_fc_12.rds")
+
+score <- function(fc) {
+  fc |>
+    pivot_longer(bench:forest, names_to = "Model", values_to = "p") |>
+    group_by(Model) |>
+    summarise(Brier = mean((y - p)^2),
+              AUC = as.numeric(auc(y, p, quiet = TRUE)))
+}
+score(rec_fc_3)
+score(rec_fc_12)
+
+# At \(h=3\), the unemployment logit performs best, with the lowest Brier score (0.0819) and highest AUC (0.884). At \(h=12\), the term-spread logit performs best, with a Brier score of 0.0843 and AUC of 0.815. The logit model using both predictors beats the benchmark's Brier score at both horizons. Unemployment is more useful for predicting near-term recessions because it reflects current economic conditions, while the term spread provides information about future economic expectations, making it more useful for longer-term forecasts.
+# The random forest performs better than the benchmark but does not outperform the best logit models at either horizon. It may struggle because there are relatively few recession periods in the sample, giving it limited examples to learn from. Its flexibility can also lead to overfitting when data are limited. Simpler logit models may perform better because they can capture useful relationships without requiring as much data.
+
+rec_fc_3 |>
+  ggplot(aes(target)) +
+  geom_area(aes(y = y), fill = "grey85") +
+  geom_line(aes(y = logit_unemp), color = "#D55E00") +
+  labs(title = "Probability of Recession in Three Months, Logit with Unemployment Change",
+       x = "Month being forecast", y = "Probability") +
+  theme_minimal()
+
+# the forecast only rises once the recession has already begun.
+# this would not be helpful for a policy maker because the recession would have already started before they forecast it
+
+roc_3 <- roc(rec_fc_3$y, rec_fc_3$logit_unemp, quiet = TRUE)
+plot(roc_3, legacy.axes = TRUE)
+
+rec_fc_3 |>
+  mutate(bin = cut(logit_unemp, c(0, 0.1, 0.2, 0.4, 1))) |>
+  group_by(bin) |>
+  summarise(months = n(),
+            avg_forecast = mean(logit_unemp),
+            share_recession = mean(y))
+
+# The forecasts are not perfectly calibrated because the predicted recession probabilities do not consistently match the actual share of recessions in each group. The model overestimates recession risk in the lowest probability group (0–0.1), predicting 6.92% compared to an actual recession share of 0.392%. It also slightly overestimates risk in the 0.1–0.2 group (13.4% predicted versus 11.8% actual) and the highest probability group (0.4–1), where it predicts 60.9% compared to 41.7% actual. However, the model underestimates recession risk in the 0.2–0.4 group, predicting 27.8% when the actual recession share is 44.7%. Overall, the forecasts show some calibration issues, particularly in the lowest and highest probability groups.
+
+rec_fc_3 |>
+  summarise(TPR = mean(logit_unemp[y == 1] > 0.25),
+            FPR = mean(logit_unemp[y == 0] > 0.25))
+
+# The true positive rate (TPR) is 0.491, meaning the manufacturer’s rule correctly identifies approximately 49.1% of actual recessions and would cut production plans before about half of the recessions. The false positive rate (FPR) is 0.0582, meaning the rule incorrectly signals a recession during approximately 5.82% of periods when no recession occurs, potentially causing unnecessary production cutbacks.
+# If missing a recession is much more costly than a false alarm, the manufacturer should lower the 25% threshold. A lower threshold would cause the manufacturer to respond to more potential recession warnings, increasing the true positive rate and reducing the number of missed recessions, although it would also increase the false positive rate.
